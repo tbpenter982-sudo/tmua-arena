@@ -3,7 +3,7 @@ window.ArenaOnline=(()=>{
 const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const modes=['Bullet','Blitz','Standard','Rapid','Full Paper'];
 const config=window.ARENA_CONFIG||{};
-const configured=typeof config.url==='string'&&/^https:\/\/[^/]+\.supabase\.co\/?$/.test(config.url)&&typeof config.publishableKey==='string'&&config.publishableKey.length>20&&!config.publishableKey.startsWith('sb_secret_');
+const configured=typeof config.url==='string'&&/^https:\/\/[^/]+\.supabase\.co\/?$/.test(config.url)&&typeof config.publishableKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publishableKey);
 let clientPromise=null,user=null,profile=null,room=null,roomCode='',activePage='',error='',loading=false,refreshing=false,lastPoll=0,clockOffset=0,index=0,leaderboard=[],boardMode='Standard',boardLoaded=false,notice='',requestRedraw=()=>{},generation=0;
 try{roomCode=sessionStorage.getItem('arena-online-room-v1')||'';}catch{}
 function refresh(){requestRedraw();}
@@ -43,7 +43,7 @@ const options=(xs,val)=>xs.map(x=>'<option '+(x===val?'selected':'')+'>'+esc(x)+
 const fmt=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');};
 function timerText(){if(!room||room.status!=='active')return '';const now=Date.now()+clockOffset;return now<Number(room.starts)?'Starts in '+Math.ceil((Number(room.starts)-now)/1000):fmt(Number(room.deadline)-now);}
 function updateTimer(){const e=$('#onlineTimer');if(e)e.textContent=timerText();const ready=room?.status==='active'&&Date.now()+clockOffset>=Number(room.starts)&&!room.submitted&&Date.now()+clockOffset<Number(room.deadline);document.querySelectorAll('[data-online^="answer:"],[data-online="clear"],[data-online="submit"]').forEach(b=>b.disabled=!ready||loading);}
-function pairs(){const p=room?.players||[],i=p.findIndex(x=>x.self);return i<0?null:p[i%2===0?i+1:i-1];}
+function pairs(){if(room?.style!=='paired')return null;const p=room?.players||[],i=p.findIndex(x=>x.self);return i<0?null:p[i%2===0?i+1:i-1];}
 function roster(){return '<div class="grid">'+room.players.map(p=>'<div class="metric"><small>'+esc(p.host?'HOST':p.self?'YOU':'PLAYER '+p.slot)+(p.online?' · online':' · away')+'</small><strong style="font-size:1.1rem">'+esc(p.name)+'</strong><small>'+esc(room.status==='lobby'?(p.ready?'Ready':'Not ready'):room.status==='complete'?p.score+'/'+room.questions.length+(p.ratingAfter!=null?' · Elo '+p.ratingAfter+' ('+(p.ratingAfter-p.ratingBefore>=0?'+':'')+(p.ratingAfter-p.ratingBefore)+')':''):p.answered+'/'+room.questions.length+(p.submitted?' · submitted':''))+'</small></div>').join('')+'</div>';}
 function friendPage(){
  const head='<div class="eyebrow">ONLINE ARENA · TMUA</div><h1>Play with friends</h1><p class="muted">One room code. No manual connection exchange. Casual matches welcome guests; rated matches require a permanent account.</p>';
