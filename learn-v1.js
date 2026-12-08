@@ -18,7 +18,7 @@ function pool(id){
 }
 function evidence(state,id,now=Date.now()){
  const s=stateFor(state,id),vs=Object.entries(s.items||{}),drills=vs.filter(([k,v])=>k.includes(':d')&&v.credit).length,check=vs.some(([k,v])=>k.endsWith(':check')&&v.credit),transfer=vs.some(([k,v])=>k.includes(':t')&&v.credit);
- const recent=(s.events||[]).filter(e=>!e.hint).slice(-3),good=recent.filter(e=>e.correct).length;
+ const recent=(s.events||[]).filter(e=>!e.hint&&(!e.correct||e.credit!==false)).slice(-3),good=recent.filter(e=>e.correct).length;
  const qualifies=drills>=2&&(check||transfer)&&recent.length>=3&&good>=2&&recent.at(-1)?.correct===true;
  let level=!s.lastAttempt?0:drills||check||transfer?2:1;
  if(s.learned&&!s.lastAttempt)level=1;
@@ -35,9 +35,9 @@ function suggest(state,groups,mode='mixed',limit=8,now=Date.now()){
  let candidates=mode==='due'?all.filter(s=>s.reviewDue):all;
  const rank=s=>s.reviewDue?0:s.level===1||s.level===2?1:s.level===0?2:s.level===3?3:4;
  candidates.sort((a,b)=>rank(a)-rank(b)||(a.due??0)-(b.due??0)||(a.lastAttempt??0)-(b.lastAttempt??0)||a.id.localeCompare(b.id));
- const out=[],seen=new Set();for(const s of candidates){if(!seen.has(s.group)){out.push(s.id);seen.add(s.group);}if(out.length>=limit)break;}
+ const out=[],seen=new Set();if(limit===1)return candidates.slice(0,1).map(s=>s.id);const append=(list,max)=>{for(const s of list){if(out.length>=max)break;if(!seen.has(s.group)){out.push(s.id);seen.add(s.group);}}};if(mode==='mixed'){const logic=candidates.filter(s=>s.id.startsWith('26-'));const maths=candidates.filter(s=>!s.id.startsWith('26-'));append(logic,Math.min(2,Math.floor(limit/3)));append(maths,limit);}else append(candidates,limit);append(candidates,limit);
  for(const s of candidates){if(out.length>=limit)break;if(!out.includes(s.id))out.push(s.id);}
- return out;
+ if(mode==='mixed'){const m=out.filter(x=>!x.startsWith('26-')),l=out.filter(x=>x.startsWith('26-')),z=[];while(m.length||l.length){for(let i=0;i<3&&m.length;i++)z.push(m.shift());if(l.length)z.push(l.shift());}return z;}return out;
 }
 function select(state,id,mode='adaptive',now=Date.now()){
  const p=pool(id),s=stateFor(state,id),ev=evidence(state,id,now),seen=s.items||{};
@@ -66,7 +66,7 @@ function record(state,id,item,choice,hint=false,now=Date.now()){
  const before=evidence(state,id,now),old=s.items[item.key],right=choice===item.correct,eligible=right&&!hint&&(!old||now-old.lastAt>=DAY);
  // Only a distinct question or a properly delayed retry can add evidence; repeated same-day guesses do not.
  const v=s.items[item.key]={attempts:(old?.attempts||0)+1,firstAt:old?.firstAt??now,lastAt:now,credit:!!old?.credit||eligible,firstCorrect:old?.firstCorrect??(right&&!hint),lastCorrect:right};
- s.events.push({at:now,key:item.key,correct:right,hint:!!hint});if(s.events.length>80)s.events=s.events.slice(-80);
+ s.events.push({at:now,key:item.key,correct:right,hint:!!hint,credit:eligible});if(s.events.length>80)s.events=s.events.slice(-80);
  s.attempts=(s.attempts||0)+1;s.correct=(s.correct||0)+Number(right);s.lastAttempt=now;
  let after=evidence(state,id,now);
  if(!right||hint){s.retainedAt=null;if(!after.qualifies)s.secureAt=null;s.due=now+DAY;}
@@ -90,7 +90,7 @@ function lesson(skill,state){const id=skill.id,l=lessons[id],s=evidence(state,id
 }
 function exercise(ctx,state){const {skill,item,choice,answered,hint,mixed,index,total,result}=ctx,l=lessons[skill.id],s=evidence(state,skill.id);
  const kind=item.type==='transfer'?'Challenge':item.type==='check'?'Skill check':'Practice';
- return '<div class="learn-breadcrumb"><button data-learn-back>← '+(mixed?'End mixed practice':'Lesson')+'</button></div><div class="page-title"><h1>'+(mixed?'Mixed practice':esc(skill.name))+'</h1><p class="muted">'+(mixed?(index+1)+' / '+total+' · ':'')+esc(kind)+(item.repeat?' · Review':' · New question')+'</p></div><div class="panel learn-question"><p class="stem">'+esc(item.stem)+'</p>'+item.options.map((o,i)=>'<button class="option '+(choice===i?'selected ':'')+(answered&&i===item.correct?'learn-correct ':answered&&choice===i?'learn-incorrect ':'')+'" data-learn-choice="'+i+'" '+(answered?'disabled':'')+'><span>'+String.fromCharCode(65+i)+'</span><span class="option-body">'+esc(o)+'</span></button>').join('')+(!answered?'<div class="actions"><button class="primary" data-learn-submit '+(choice===null?'disabled':'')+'>Check answer</button><button data-learn-hint '+(hint?'disabled':'')+'>Hint</button><button data-learn-skip>Skip</button></div>'+(hint?'<div class="common-trap"><b>Hint</b><p>'+esc(l.rule)+'</p><small>Assisted practice does not earn proficiency evidence.</small></div>':''):'<div class="learn-feedback '+(result.right?'right':'wrong')+'"><h2>'+(result.right?'Correct':'Incorrect')+'</h2><p><b>'+esc(item.answer)+'</b></p><p>'+esc(item.solution)+'</p><small>'+esc(result.newLevel>result.oldLevel?'Progress: '+levels[result.newLevel]:result.eligible?'Evidence recorded':hint?'Assisted attempt':result.right?'Repeated practice':'Review scheduled')+'</small></div><div class="actions"><button class="primary" data-learn-next>'+(mixed&&index+1===total?'Finish review':'Next question →')+'</button><button data-learn-back>'+ (mixed?'End mixed practice':'Back to lesson')+'</button></div>')+'</div>';
+ return '<div class="learn-breadcrumb"><button data-learn-back>← '+(mixed?'End mixed practice':'Lesson')+'</button></div><div class="page-title"><h1>'+(mixed?'Mixed practice':esc(skill.name))+'</h1><p class="muted">'+(mixed?(index+1)+' / '+total+' · ':'')+esc(kind)+(item.repeat?' · Review':' · New question')+'</p></div><div class="panel learn-question"><p class="stem">'+esc(item.stem)+'</p>'+item.options.map((o,i)=>'<button class="option '+(choice===i?'selected ':'')+(answered&&i===item.correct?'learn-correct ':answered&&choice===i?'learn-incorrect ':'')+'" data-learn-choice="'+i+'" '+(answered?'disabled':'')+'><span>'+String.fromCharCode(65+i)+'</span><span class="option-body">'+esc(o)+'</span></button>').join('')+(!answered?'<div class="actions"><button class="primary" data-learn-submit '+(choice===null?'disabled':'')+'>Check answer</button><button data-learn-hint '+(hint?'disabled':'')+'>Hint</button><button data-learn-skip>Skip</button></div>'+(hint?'<div class="common-trap"><b>Hint</b><p>'+esc(l.rule)+'</p><small>Assisted practice does not earn proficiency evidence.</small></div>':''):'<div class="learn-feedback '+(result.right?'right':'wrong')+'"><h2>'+(result.right?'Correct':'Incorrect')+'</h2><p><b>'+esc(item.answer)+'</b></p><p>'+esc(item.solution)+'</p><small>'+esc(result.newLevel>result.oldLevel?'Progress: '+levels[result.newLevel]:result.eligible?'Evidence recorded':hint?'Assisted attempt':result.right?'Repeated practice':'Review scheduled')+'</small></div><div class="actions"><button class="primary" data-learn-next>'+(mixed&&index+1===total?'Finish review':'Next question →')+'</button><button data-learn-back>'+ (mixed?'End mixed practice':'Back to lesson')+'</button>'+(!mixed?'<button class="danger" data-learn-undo>Discard attempt</button>':'')+'</div>')+'</div>';
 }
 function mixedEnd(stats){return '<div class="page-title"><h1>Review complete</h1></div><div class="panel"><div class="mixed-score">'+stats.correct+' / '+stats.answered+'</div><p class="muted">Correct answers · '+stats.skipped+' skipped · '+stats.assisted+' assisted</p><div class="actions"><button class="primary" data-learn-save>Save practice</button><button class="danger" data-learn-discard>Discard practice</button></div></div>';}
 return {keys,pool,stateFor,evidence,summary,suggest,select,record,markRead,progressMap,syllabus,lesson,exercise,mixedEnd,levels};
