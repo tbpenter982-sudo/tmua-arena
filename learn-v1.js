@@ -59,6 +59,8 @@ function suggest(state,groups,mode='mixed',limit=8,now=Date.now()){
 }
 function select(state,id,mode='adaptive',now=Date.now(),excludeKey=null){
  const p=pool(id),s=stateFor(state,id),ev=evidence(state,id,now),seen=s.items||{};
+ const eligible=q=>!seen[q.key]||now-seen[q.key].lastAt>=DAY;
+ const hasError=q=>!!seen[q.key]&&(seen[q.key].needsReview??(!seen[q.key].lastCorrect||seen[q.key].lastHint));
  if(!p.length)throw Error('No exercises for this skill');
  const priority=(a,b)=>Number(!!seen[a.key])-Number(!!seen[b.key])||(seen[a.key]?.credit?1:0)-(seen[b.key]?.credit?1:0)||(seen[a.key]?.lastAt??0)-(seen[b.key]?.lastAt??0);
  let subset=p;
@@ -73,6 +75,14 @@ function select(state,id,mode='adaptive',now=Date.now(),excludeKey=null){
  else if(!ev.transfer&&p.some(q=>q.type==='transfer'))subset=p.filter(q=>q.type==='transfer');
  else subset=p;
  if(!subset.length)subset=p;
+ // Do not force a just-failed check or challenge back on screen when another eligible question is available.
+ // The explicit retry mode can still revisit errors immediately for worked practice.
+ if(mode==='adaptive'){
+  const overdueErrors=p.filter(q=>hasError(q)&&eligible(q));
+  if(ev.reviewDue&&overdueErrors.length)subset=overdueErrors;
+  else if(subset.some(eligible))subset=subset.filter(eligible);
+  else if(p.some(eligible))subset=p.filter(eligible);
+ }
  // Skip advances without creating progress evidence.
  if(excludeKey){const alt=subset.filter(q=>q.key!==excludeKey);if(alt.length)subset=alt;else if(mode==='adaptive'&&p.some(q=>q.key!==excludeKey))subset=p.filter(q=>q.key!==excludeKey);}
  const ordered=[...subset].sort((a,b)=>priority(a,b)||a.key.localeCompare(b.key));
@@ -87,8 +97,8 @@ function select(state,id,mode='adaptive',now=Date.now(),excludeKey=null){
 }
 function record(state,id,item,choice,hint=false,now=Date.now()){
  if(!keys.includes(id)||!Number.isInteger(choice)||choice<0||choice>=item.options.length||!Number.isFinite(now))throw Error('Invalid skill attempt');
- const root=state.learning??={version:1,skills:{}},s=root.skills[id]??={items:{},events:[],attempts:0,correct:0,secureAt:null,retainedAt:null,due:null,learned:true};
- const before=evidence(state,id,now),old=s.items[item.key],right=choice===item.correct,eligible=right&&!hint&&(!old||now-old.lastAt>=DAY);
+ const before=evidence(state,id,now),root=state.learning??={version:1,skills:{}},s=root.skills[id]??={items:{},events:[],attempts:0,correct:0,secureAt:null,retainedAt:null,due:null,learned:true};
+ const old=s.items[item.key],right=choice===item.correct,eligible=right&&!hint&&(!old||now-old.lastAt>=DAY);
  // Only a distinct question or a properly delayed retry can add evidence; repeated same-day guesses do not.
  // Initialise aggregate counters from retained event history for existing profiles.
  s.historyTruncated??=(s.assisted===undefined&&s.attempts>s.events.length);s.assisted??=s.events.filter(e=>e.hint).length;s.unassistedCorrect??=s.events.filter(e=>e.correct&&!e.hint).length;
