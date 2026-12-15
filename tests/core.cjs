@@ -53,6 +53,7 @@ for(const paper of ['1','2']){
   p=e.action(p.id,'submit',{},initial+400);
   assert.equal(p.status,'completed');
   assert.equal(e.dashboard(initial+500).attempts,1,'unanswered not counted as attempted');
+  assert.equal(e.dashboard(initial+500).history[0].answered,1,'history tracks actual answered count');
   assert.equal(e.dashboard(initial+500).rating,1200,'solo paper does not alter Elo');
   e.discard(p.id);
   assert.equal(e.dashboard(initial+600).history.length,0);
@@ -89,6 +90,12 @@ const a=learn.stateFor(ls,id);
 assert.equal(a.attempts,1);
 learn.record(ls,id,item,item.correct,false,t+1000);
 assert.equal(a.events.at(-1).credit,false,'same-day retry does not grant credit');
+const transferSkill=learn.keys.find(id=>learn.pool(id).some(q=>q.type==='transfer'));const transferState={};
+const pool=learn.pool(transferSkill);
+for(let i=0;i<2;i++){const q=learn.select(transferState,transferSkill,'drill',t);learn.record(transferState,transferSkill,q,q.correct,false,t);}
+const check=learn.select(transferState,transferSkill,'check',t);learn.record(transferState,transferSkill,check,check.correct,false,t);
+const transfer=learn.select(transferState,transferSkill,'transfer',t);learn.record(transferState,transferSkill,transfer,(transfer.correct+1)%4,false,t);
+assert.notEqual(learn.select(transferState,transferSkill,'adaptive',t+1000).key,transfer.key,'wrong transfer no same-day repetition loop');
 console.log('PASS',learn.keys.length,'skills and',pools,'exercise variants / skip / mastery evidence');
 const filtered=explorer.select(bank,{query:q.id,paper:'all',topic:'all',difficulty:'all',source:'all',progress:'all',sort:'unseen'},new Set(),new Set());
 assert.equal(filtered.length,1);
