@@ -29,6 +29,17 @@ const env=({search='',hash='',stored=false,failed=false}={})=>{
  return {online:ctx.window.ArenaOnline,krill:ctx.window.ArenaKrillion,ctx,fields,calls,data}
 };
 (async()=>{
+ const slow=env();
+ await slow.online.enter('community',()=>{});
+ let resolveRead;
+ const original=slow.ctx.fake.rpc;
+ slow.ctx.fake.rpc=(name,args)=>name==='arena_replies'?new Promise(r=>resolveRead=r):original(name,args);
+ const opening=slow.online.click('club:open:room-tmua1');
+ await slow.online.click('club:save:club-algebra');
+ assert.match(slow.online.communityPage(),/★ Saved/);
+ await slow.online.click('club:tab:Saved');
+ resolveRead({data:[]});await opening;
+ assert.match(slow.online.communityPage(),/★ Saved/);assert.doesNotMatch(slow.online.communityPage(),/Break the conjecture/);
  const a=env();assert.equal(await a.online.restore(),false);
  await a.online.enter('community',()=>{});
  assert.match(a.online.communityPage(),/Study groups/);assert.match(a.online.communityPage(),/Arena problem/);
