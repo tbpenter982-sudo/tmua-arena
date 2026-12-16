@@ -2,6 +2,12 @@
 
 A lightweight static revision site hosted on GitHub Pages. Open the [live site](https://tbpenter982-sudo.github.io/tmua-arena/). No account is needed for solo revision; results are saved on the current browser. Online duels and community are optional and use the existing Supabase backend.
 
+## Tidal
+
+[Play Tidal](https://tbpenter982-sudo.github.io/tmua-arena/tidal.html) from Home, Play or Community. Choose TMUA or an ESAT track. Daily rounds give 90 seconds per question. Each correct answer earns 1,000 m, or 500 m if you use sonar to remove two choices. Practice is untimed. Daily progress is saved per track in this browser, separately from Arena statistics and ratings.
+
+Run `node tests/tidal.cjs` to check generated sets, scoring, timeouts and resume behaviour.
+
 ## TMUA
 - Learn the syllabus using the 150-skill study pathway, worked examples, distinct evidence, delayed retrieval, and mixed practice.
 - Search and filter the original question bank and optional licensed community imports, save questions, and attempt individual problems without a timer. Community items remain provisional and are not rated.

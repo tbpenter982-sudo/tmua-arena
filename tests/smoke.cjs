@@ -116,6 +116,34 @@ async function mock(page) {
   await text(page,'#app',/No sessions yet/);
   await noError(page);
 }
+async function tidal(page) {
+  await click(page,'a.tidal-link');
+  await visible(page,'[data-act=tmua]');
+  await noOverflow(page,'Tidal lobby');
+  await click(page,'[data-act=esat]');
+  await page.selectOption('#track','physical');
+  await click(page,'[data-act=start]');
+  await click(page,'[data-act=sonar]');
+  assert.equal(await page.locator('[data-option]:disabled').count(),2);
+  await click(page,'[data-option]:enabled');
+  await visible(page,'.explain');
+  await noOverflow(page,'Tidal solution');
+  await click(page,'a.back');
+  await click(page,'#nav [data-page=friend]');
+  await click(page,'#subnav [data-go=tidal]');
+  await text(page,'[data-act=start]',/Resume/i);
+  await click(page,'[data-act=tmua]');
+  await click(page,'[data-act=practice]');
+  await text(page,'.game',/Untimed/);
+  await noOverflow(page,'Tidal TMUA');
+  await click(page,'a.back');
+  await click(page,'[data-page=community]');
+  await visible(page,'[data-go=krillion]');
+  await click(page,'.cr [data-go=tidal]');
+  await visible(page,'[data-act=practice]');
+  await click(page,'a.back');
+  await visible(page,'#app h1');
+}
 async function run() {
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+server.address().port;
@@ -125,6 +153,7 @@ async function run() {
     const desktop=await browser.newContext({viewport:{width:1440,height:900}});
     const page=await setup(desktop,origin,errors);
     await noOverflow(page,'desktop home');
+    await tidal(page); console.log('PASS desktop Tidal navigation / ESAT / TMUA');
     await visible(page,'[data-page=step]');
     await learn(page); console.log('PASS desktop home / adaptive TMUA learn / discard');
     await explore(page); console.log('PASS bank search / bookmark / direct untimed practice / result discard');
@@ -134,6 +163,7 @@ async function run() {
     const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
     const m=await setup(mobile,origin,errors);
     await noOverflow(m,'mobile home');
+    await tidal(m); console.log('PASS mobile Tidal navigation / ESAT / TMUA');
     await click(m,'[data-page=syllabus]');
     await visible(m,'[data-learn-lesson]');
     await noOverflow(m,'mobile syllabus');
