@@ -3,11 +3,11 @@ window.ArenaCoach=(()=>{
  const escape=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
  const lengths={5:'18 min 45 sec',10:'37 min 30 sec',20:'75 min'};
  const decode=code=>{
-  const parts=/^([12])-(5|10|20)-([0-9a-f]{8})$/i.exec(String(code));
-  return parts?{paper:parts[1],length:Number(parts[2]),seed:parseInt(parts[3],16)}:null
+  const parts=/^([12])-(5|10|20)-([0-9a-f]{8})(-v2)?$/i.exec(String(code));
+  return parts?{paper:parts[1],length:Number(parts[2]),seed:parseInt(parts[3],16),modern:!!parts[4]}:null
  };
  const shared=()=>new URLSearchParams(location.search).get('paper');
- const make=(p,n)=>p+'-'+n+'-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8,'0');
+ const make=(p,n)=>p+'-'+n+'-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8,'0')+'-v2';
  const url=code=>location.origin+location.pathname+'?paper='+code;
  let code=null;
  function mocks(){
