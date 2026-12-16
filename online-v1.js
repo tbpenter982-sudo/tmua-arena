@@ -10,17 +10,40 @@ function refresh(){requestRedraw();}
 function saveCode(c){roomCode=c;try{if(c)sessionStorage.setItem('arena-online-room-v1',c);else sessionStorage.removeItem('arena-online-room-v1');}catch{}}
 function errorText(e){return String(e?.message||e||'Request failed');}
 function setError(e){error=errorText(e);refresh();}
+const club=window.ArenaCommonRoom;
+let bootMessage='',bootError='',legacy=false;
+function identity(){return user&&!user.is_anonymous?(profile?.handle?'@'+profile.handle:'Signed in'):''}
+function callbackURL(){return location.origin+location.pathname.replace(/index\.html$/,'')}
+async function restore(){
+ if(!configured)return false;
+ const qs=new URLSearchParams(location.search),hash=new URLSearchParams((location.hash||'').slice(1));
+ const code=qs.get('code'),failure=qs.get('error')||hash.get('error');
+ legacy=hash.has('access_token')&&hash.has('refresh_token');
+ let pending=false,prior=false;
+ try{pending=Number(sessionStorage.getItem('arena-google-start'))>Date.now()-15*60*1000;sessionStorage.removeItem('arena-google-start')}catch{}
+ try{prior=!!localStorage.getItem('sb-'+new URL(config.url).hostname.split('.')[0]+'-auth-token')}catch{}
+ const callback=!!(code||failure||legacy||pending);
+ if(!callback&&!prior)return false;
+ try{
+  if(failure)throw Error(failure==='access_denied'?'Sign-in was cancelled. You can try again.':'Google could not complete sign-in. Please try again from this page.');
+  if(code){const c=await client();const result=await c.auth.exchangeCodeForSession(code);if(result.error)throw Error('The sign-in link has expired or was opened in a different browser. Start again in this tab.')}
+  await loadProfile();
+  if(callback){if(!identity())throw Error('No signed-in session came back. Retry in this browser with site storage enabled.');bootMessage=profile?.handle?'Signed in as @'+profile.handle+'.':'Signed in. Choose a handle to post or play rated matches.'}
+ }catch(e){if(callback)bootError=errorText(e)}
+ finally{if(code||failure||legacy){try{history.replaceState(null,'',location.pathname)}catch{}}}
+ return callback
+}
 async function client(){
  if(!configured)throw Error('Online backend has not been configured.');
- if(!clientPromise)clientPromise=import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm').then(({createClient})=>createClient(config.url,config.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}})).catch(e=>{clientPromise=null;throw e;});
+ if(!clientPromise)clientPromise=import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm').then(({createClient})=>createClient(config.url,config.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:legacy,flowType:legacy?'implicit':'pkce'}})).catch(e=>{clientPromise=null;throw e;});
  return clientPromise;
 }
 async function rpc(name,args={}){const c=await client();const {data,error:e}=await c.rpc(name,args);if(e)throw e;return data;}
-let nickname='';try{nickname=localStorage.getItem('arena-nickname')||'';}catch{}let feed=[],feedCategory='All',feedLoaded=false,feedMore=false,draft='',draftCategory='Discussion';
+let nickname='';try{nickname=localStorage.getItem('arena-nickname')||'';}catch{}let feed=[],feedLoaded=false,feedMore=false;
 async function identify(guest=false){
  const c=await client();let {data:{session},error:e}=await c.auth.getSession();if(e)throw e;
  if(!session&&guest){const result=await c.auth.signInAnonymously();if(result.error){if(/anonymous.*disabled|anonymous.*not enabled/i.test(result.error.message||''))throw Error('Guest access is temporarily unavailable. The site owner must enable anonymous sign-ins in Supabase.');throw result.error;}session=result.data.session;}
- user=session?.user||null;return user;
+ if(user?.id!==session?.user?.id)profile=null;user=session?.user||null;club.changeUser(user);return user;
 }
 async function loadProfile(){if(!await identify()) {profile=null;return;}profile=await rpc('arena_profile',{p_handle:null});}
 async function loadBoard(){boardLoaded=false;leaderboard=await rpc('arena_leaderboard',{p_mode:boardMode});boardLoaded=true;}
@@ -39,7 +62,7 @@ async function pollRoom(force=false){
  finally{refreshing=false;}
 }
 const setupWarning=()=>'<div class="panel"><h2>Online service not connected</h2><p>The room, cloud account and leaderboard interfaces are ready, but the owner has not connected the database. Guest practice and bot matches still work.</p><p class="muted">No fake players or ratings are shown.</p></div>';
-const status=()=>error?'<p role="alert" style="color:#fca5a5">'+esc(error)+'</p>':notice?'<p class="muted">'+esc(notice)+'</p>':'';
+const status=()=>error?'<p role="alert" class="auth-alert">'+esc(error)+'</p>':notice?'<p class="auth-note" role="status">'+esc(notice)+'</p>':'';
 const options=(xs,val)=>xs.map(x=>'<option '+(x===val?'selected':'')+'>'+esc(x)+'</option>').join('');
 const fmt=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');};
 function timerText(){if(!room||room.status!=='active')return '';const now=Date.now()+clockOffset;return now<Number(room.starts)?'Starts in '+Math.ceil((Number(room.starts)-now)/1000):fmt(Number(room.deadline)-now);}
@@ -65,8 +88,8 @@ function friendPage(){
 function accountPage(){
  const h='<div class="page-title"><h1>Account</h1></div>';
  if(!configured)return h+setupWarning()+'<div class="panel"><button data-go="account">Use existing local profile</button></div>';
- if(user&&!user.is_anonymous){return h+status()+'<div class="panel"><h2>'+esc(profile?.handle?'@'+profile.handle:'Choose a public handle')+'</h2><label>Handle (3–24 letters, numbers, underscores)</label><input id="cloudHandle" maxlength="24" value="'+esc(profile?.handle||'')+'"><button class="primary" data-online="handle">Save handle</button><div class="grid">'+(profile?.ratings||[]).map(x=>'<div class="metric"><small>'+esc(x.mode)+'</small><strong>'+x.rating+'</strong><small>'+x.games+' rated duels</small></div>').join('')+'</div><button data-online="signout">Sign out</button> <button data-go="account">Local training profile</button></div>';}
- return h+status()+'<div class="panel auth-panel"><button data-online="google">Continue with Google</button><div class="auth-divider">or</div><div class="field"><label>Email</label><input id="cloudEmail" type="email" autocomplete="email"></div><div class="field"><label>Password</label><input id="cloudPass" type="password" autocomplete="current-password"></div><div class="actions"><button class="primary" data-online="login">Sign in</button><button data-online="register">Create account</button></div><p class="muted">Casual play is available without an account. Local training progress stays separate.</p><button data-go="account">Local training profile</button></div>';
+ if(user&&!user.is_anonymous){return h+status()+'<div class="panel"><h2>'+esc(profile?.handle?'@'+profile.handle:'Choose a public handle')+'</h2><label for="cloudHandle">Handle (3–24 letters, numbers, underscores)</label><input id="cloudHandle" maxlength="24" value="'+esc(profile?.handle||'')+'"><button class="primary" data-online="handle">Save handle</button> <button data-go="community">Community</button><div class="grid">'+(profile?.ratings||[]).map(x=>'<div class="metric"><small>'+esc(x.mode)+'</small><strong>'+x.rating+'</strong><small>'+x.games+' rated duels</small></div>').join('')+'</div><button data-online="signout">Sign out</button> <button data-go="account">Local training profile</button></div>';}
+ return h+status()+'<div class="panel auth-panel"><button data-online="google"><span aria-hidden="true" class="google-letter">G</span>Continue with Google</button><div class="auth-divider">or</div><div class="field"><label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="email"></div><div class="field"><label for="cloudPass">Password</label><input id="cloudPass" type="password" autocomplete="current-password"></div><div class="actions"><button class="primary" data-online="login">Sign in</button><button data-online="register">Create account</button></div><p class="muted">Casual play is available without an account. Local training progress stays separate.</p><button data-go="account">Local training profile</button></div>';
 }
 function leaderboardPage(){
  const h='<div class="page-title"><h1>Leaderboard</h1><p class="muted">TMUA · Rated matches</p></div>';
@@ -74,12 +97,31 @@ function leaderboardPage(){
  return h+status()+'<div class="panel"><label>Match format</label><select id="boardMode">'+options(modes,boardMode)+'</select><button data-online="board">Refresh</button>'+(boardLoaded?(leaderboard.length?'<table><thead><tr><th>Rank</th><th>Player</th><th>Elo</th><th>Games</th></tr></thead><tbody>'+leaderboard.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(p.handle)+'</td><td>'+p.rating+'</td><td>'+p.games+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No completed rated duels yet.</p>'):'<p class="muted">Loading leaderboard…</p>')+'</div>';
 }
 function rememberNickname(){const n=$('#guestNick')?.value.trim()||nickname;if(!/^[A-Za-z0-9][A-Za-z0-9 _-]{1,19}$/.test(n))throw Error('Choose a nickname (2–20 letters, numbers, spaces, underscores or hyphens).');nickname=n;try{localStorage.setItem('arena-nickname',n);}catch{}return n;}
-async function loadFeed(more=false){const data=await rpc('arena_posts',{p_category:feedCategory,p_before:more?feed.at(-1)?.created_at||null:null});feed=more?[...feed,...data]:data;feedLoaded=true;feedMore=data.length===30;}
-function communityPage(){const member=!!user&&!user.is_anonymous&&!!profile?.handle;return '<div class="page-title"><h1>Community</h1></div>'+(!configured?setupWarning():status()+(member?'<div class="panel post-compose"><div class="field"><label for="postCategory">New post</label><select id="postCategory">'+options(['Discussion','Question','Milestone'],draftCategory)+'</select></div><textarea id="postBody" maxlength="1500" aria-label="Post text" placeholder="Share a question, a milestone or a thought…">'+esc(draft)+'</textarea><div class="actions"><small>Keep personal information private.</small><button class="primary" data-online="post">Post</button></div></div>':'<div class="panel community-invite"><span>Join the discussion.</span><button data-go="cloudaccount">'+(user&&!user.is_anonymous?'Choose username':'Sign in')+'</button></div>')+'<div class="feed-filters" aria-label="Post categories">'+['All','Discussion','Question','Milestone'].map(c=>'<button class="'+(feedCategory===c?'active':'')+'" data-online="feed:'+c+'">'+c+'</button>').join('')+'<button data-online="feed-refresh" aria-label="Refresh posts">↻</button></div>'+(!feedLoaded?'<p class="muted">Loading…</p>':!feed.length?'<div class="panel"><h2>No posts yet</h2><p class="muted">Start the conversation.</p></div>':feed.map(p=>'<article class="panel community-post"><div class="post-meta"><div class="post-avatar" aria-hidden="true">'+esc(p.author.slice(0,1).toUpperCase())+'</div><div><b>'+esc(p.author)+'</b><small>'+esc(new Date(p.created_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}))+'</small></div><span class="post-category">'+esc(p.category)+'</span></div><p class="post-body">'+esc(p.body)+'</p><div class="actions"><button class="'+(p.liked?'liked':'')+'" aria-pressed="'+!!p.liked+'" '+(!member?'disabled':'')+' data-online="like:'+esc(p.id)+'">♥ '+Number(p.likes)+'</button>'+(member?(p.mine?'<button data-online="remove:'+esc(p.id)+'">Delete</button>':'<button data-online="report:'+esc(p.id)+'">Report</button>'):'')+'</div></article>').join(''))+(feedMore?'<button data-online="feed-more">Load more</button>':''));}
-async function enter(page,cb){activePage=page;requestRedraw=cb;if(!configured)return;error='';notice='';try{if(page==='friend'){await identify();if(roomCode)await pollRoom(true);else refresh();}else if(page==='cloudaccount'){await loadProfile();refresh();}else if(page==='leaderboard'){await loadBoard();refresh();}else if(page==='community'){await loadProfile();await loadFeed();refresh();}}catch(e){setError(e);}}
+async function loadFeed(more=false){
+ try{
+ const data=await rpc('arena_posts',{p_category:'All',p_before:more?feed.at(-1)?.created_at||null:null});
+ feed=more?[...feed,...data]:data;feedMore=data.length===30;await club.count(rpc,feed)
+ }finally{feedLoaded=true}
+}
+function communityPage(){return club.page({user,profile,feed,feedLoaded,feedMore,status:status()})}
+async function enter(page,cb){
+ activePage=page;requestRedraw=cb;if(!configured)return;
+ error=bootError;notice=bootMessage;bootError=bootMessage='';
+ try{
+ if(page==='friend'){await identify();if(roomCode)await pollRoom(true);else refresh()}
+ else if(page==='cloudaccount'){if(!notice&&!error)await loadProfile();refresh()}
+ else if(page==='leaderboard'){await loadBoard();refresh()}
+ else if(page==='community'){await loadProfile();await loadFeed();if(activePage===page){club.capture();refresh()}}
+ }catch(e){if(activePage===page){if(page==='community')feedLoaded=true;setError(e)}}
+}
 async function click(action){
  if(loading)return;error='';notice='';loading=true;
  try{
+  if(action.startsWith('club:')){await club.act(action.slice(5),{user,profile,feed,rpc,reload:loadFeed});return}
+  if(activePage==='community')club.capture();
+  if(action==='google'){
+    const button=$('[data-online="google"]');if(button){button.disabled=true;button.textContent='Connecting to Google…'}
+  }
   const c=await client();
   if(action==='create'){const mode=$('#onlineMode').value,paper=$('#onlinePaper').value,style=$('#onlineStyle').value,ranked=$('#onlineRated').checked;await identify(!ranked);if(!user)throw Error('Sign in before creating a rated match.');if(ranked&&user.is_anonymous)throw Error('Rated rooms require a permanent account.');const n=user.is_anonymous?rememberNickname():null;const result=await rpc('arena_create_named',{p_mode:mode,p_paper:paper,p_style:style,p_ranked:ranked,p_nickname:n});generation++;saveCode(result);await pollRoom(true);}
   else if(action==='join'){const code=$('#onlineCode').value.trim().toUpperCase();if(!/^[A-F0-9]{8}$/.test(code))throw Error('Enter the eight-character room code.');await identify(true);const n=user.is_anonymous?rememberNickname():null;const result=await rpc('arena_join_named',{p_code:code,p_nickname:n});generation++;saveCode(result);await pollRoom(true);}
@@ -93,13 +135,22 @@ async function click(action){
   else if(action.startsWith('answer:')||action==='clear'){const option=action==='clear'?null:Number(action.slice(7));await rpc('arena_answer',{p_code:roomCode,p_question:room.questions[index].id,p_option:option});await pollRoom(true);}
   else if(action==='submit'){if(Object.keys(room.answers).length<room.questions.length&&!confirm('Submit with unanswered questions?'))return;await rpc('arena_submit',{p_code:roomCode});await pollRoom(true);}
   else if(action==='leave'){if(room?.status==='active'&&!confirm('Submit your saved answers and leave this match?'))return;await rpc('arena_leave',{p_code:roomCode});generation++;saveCode('');room=null;}
-  else if(action==='post'){draft=$('#postBody').value;draftCategory=$('#postCategory').value;await rpc('arena_post_create',{p_category:draftCategory,p_body:draft});draft='';feedCategory='All';await loadFeed();}else if(action.startsWith('feed:')){draft=$('#postBody')?.value??draft;draftCategory=$('#postCategory')?.value??draftCategory;feedCategory=action.slice(5);await loadFeed();}else if(action==='feed-refresh'||action==='feed-more'){draft=$('#postBody')?.value??draft;draftCategory=$('#postCategory')?.value??draftCategory;await loadFeed(action==='feed-more');}else if(action.startsWith('like:')){const p=feed.find(x=>x.id===action.slice(5));if(p){draft=$('#postBody')?.value??draft;draftCategory=$('#postCategory')?.value??draftCategory;await rpc('arena_post_like',{p_id:p.id,p_liked:!p.liked});p.likes=Number(p.likes)+(p.liked?-1:1);p.liked=!p.liked;}}else if(action.startsWith('remove:')){if(!confirm('Delete this post?'))return;await rpc('arena_post_remove',{p_id:action.slice(7)});feed=feed.filter(x=>x.id!==action.slice(7));}else if(action.startsWith('report:')){if(!confirm('Report this post for moderation?'))return;await rpc('arena_post_report',{p_id:action.slice(7)});notice='Report submitted.';}else if(action==='board'){boardMode=$('#boardMode').value;await loadBoard();}
-  else if(action==='handle'){const handle=$('#cloudHandle').value.trim();profile=await rpc('arena_profile',{p_handle:handle});notice='Handle saved.';}
-  else if(action==='signout'){if(roomCode)throw Error('Leave your room before signing out.');const result=await c.auth.signOut();if(result.error)throw result.error;user=profile=null;}
-  else if(action==='google'){if(roomCode)throw Error('Leave your guest room before switching accounts.');const result=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname.replace(/index\.html$/,'')}});if(result.error)throw result.error;return;}
+  else if(action==='feed-refresh'||action==='feed-more'){await loadFeed(action==='feed-more')}
+  else if(action.startsWith('like:')){const p=feed.find(x=>x.id===action.slice(5));if(p){await rpc('arena_post_like',{p_id:p.id,p_liked:!p.liked});p.likes=Number(p.likes)+(p.liked?-1:1);p.liked=!p.liked;}}
+  else if(action.startsWith('remove:')){if(!confirm('Delete this post?'))return;await rpc('arena_post_remove',{p_id:action.slice(7)});feed=feed.filter(x=>x.id!==action.slice(7));}
+  else if(action.startsWith('report:')){if(!confirm('Report this post for moderation?'))return;await rpc('arena_post_report',{p_id:action.slice(7)});notice='Report submitted.';}
+  else if(action==='board'){boardMode=$('#boardMode').value;await loadBoard();}
+  else if(action==='handle'){const handle=$('#cloudHandle').value.trim();profile=await rpc('arena_profile',{p_handle:handle});notice='Handle saved. You can now post and reply.';}
+  else if(action==='signout'){if(roomCode)throw Error('Leave your room before signing out.');const result=await c.auth.signOut();if(result.error)throw result.error;user=profile=null;club.reset();feed=[];feedLoaded=false;}
+  else if(action==='google'){if(roomCode)throw Error('Leave your guest room before switching accounts.');const redirectTo=callbackURL();
+  const result=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo,skipBrowserRedirect:true,queryParams:{prompt:'select_account'}}});
+  if(result.error)throw result.error;
+  const target=new URL(result.data.url);if(target.origin!==new URL(config.url).origin)throw Error('Unexpected sign-in destination.');
+  try{sessionStorage.setItem('arena-google-start',String(Date.now()))}catch{}
+  location.assign(target.href);return;}
   else if(action==='login'||action==='register'){if(roomCode)throw Error('Leave your guest room before switching accounts.');const email=$('#cloudEmail').value.trim(),password=$('#cloudPass').value;if(!email||!password)throw Error('Enter your email and password.');if(action==='register'&&password.length<10)throw Error('Use a password of at least 10 characters.');const result=action==='login'?await c.auth.signInWithPassword({email,password}):await c.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname.replace(/index\.html$/,'')}});if(result.error)throw result.error;await loadProfile();if(!user||user.is_anonymous)notice='Check your email to confirm the new account.';}
  }catch(e){error=errorText(e);}finally{loading=false;refresh();updateTimer();}
 }
 function tick(){if(activePage==='friend'&&roomCode){updateTimer();if(!loading&&!['complete','cancelled'].includes(room?.status))pollRoom().catch(setError);}}
-return {friendPage,accountPage,leaderboardPage,communityPage,enter,click,tick,configured};
+return {friendPage,accountPage,leaderboardPage,communityPage,enter,click,tick,configured,restore,identity};
 })();
