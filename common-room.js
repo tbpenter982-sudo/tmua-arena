@@ -43,7 +43,7 @@ async function load(rpc,again=false){
  pending=true;
  try{
  const data=await rpc('arena_replies',{p_thread:id,p_before:again?replies.at(-1)?.created_at||null:null});
- if(request!==serial)return;
+ if(request!==serial||opened!==id)return;
  replies=again?[...replies,...data]:data;more=data.length===30;
  if(!more)counts[id]=replies.length;
  }finally{if(request===serial)pending=false}
@@ -87,11 +87,11 @@ function page({user,profile,feed,feedLoaded,feedMore,status}){
 async function act(action,ctx){
  capture();message='';
  const [a,id]=action.split(':'),{rpc,feed,user,profile}=ctx;
- if(a==='tab'||a==='reset'||a==='search'||a==='clear'){if(a==='tab')tab=id;if(a==='reset')tab='All';if(a==='reset'||a==='clear')query='';opened='';replies=[];return}
+ if(a==='tab'||a==='reset'||a==='search'||a==='clear'){serial++;pending=false;if(a==='tab')tab=id;if(a==='reset')tab='All';if(a==='reset'||a==='clear')query='';opened='';replies=[];return}
  if(a==='save'){toggle(id);return}
  if(a==='compose'){compose=!compose;return}
  if(a==='open'){
- opened=opened===id?'':id;more=false;replies=[];
+ serial++;pending=false;opened=opened===id?'':id;more=false;replies=[];
  if(opened)await load(rpc);return
  }
  if(a==='older'||a==='refresh-thread'){await load(rpc,a==='older');return}
@@ -102,8 +102,8 @@ async function act(action,ctx){
   draft='';compose=false;tab='All';query='';opened='';message='Post published.';await ctx.reload();return
  }
  if(a==='reply'){
-  const body=(drafts.get(opened)||'').trim();if(body.length<2)throw Error('Write at least two characters.');
-  await rpc('arena_reply_create',{p_thread:opened,p_body:body});drafts.delete(opened);message='Reply published.';await load(rpc);await count(rpc,feed);return
+  const destination=opened,body=(drafts.get(destination)||'').trim();if(body.length<2)throw Error('Write at least two characters.');
+  await rpc('arena_reply_create',{p_thread:destination,p_body:body});drafts.delete(destination);message='Reply published.';if(opened===destination)await load(rpc);await count(rpc,feed);return
  }
  if(a==='delete'||a==='report'){
   if(!confirm(a==='delete'?'Remove this reply?':'Report this reply for moderation?'))return;
