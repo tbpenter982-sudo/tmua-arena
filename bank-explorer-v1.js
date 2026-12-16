@@ -6,7 +6,7 @@ window.ArenaExplorer=(()=>{
   const PAGE_SIZE=12, MAX_SET=20;
   const defaults=()=>({query:'',paper:'all',topic:'all',difficulty:'all',source:'all',progress:'all',sort:'unseen',page:1});
   let filters=defaults();
-  const sourceOf=q=>q.status==='draft'||String(q.id).startsWith('opentmua-')?'community':'original';
+  const sourceOf=q=>q.variant?'drill':q.status==='draft'||String(q.id).startsWith('opentmua-')?'community':'original';
   const normalized=v=>String(v??'').normalize('NFKC').toLowerCase();
   const searchable=q=>normalized([q.id,q.stem,q.topic,'Paper '+q.paper,q.source].join(' '));
   const toSet=v=>v instanceof Set?new Set(v):new Set(Array.isArray(v)?v:[]);
@@ -98,7 +98,7 @@ window.ArenaExplorer=(()=>{
       field('paper','Paper',[['all','All papers'],['1','Paper 1'],['2','Paper 2']])+
       field('topic','Topic',[['all','All topics'],...topics.map(t=>[t,t])])+
       field('difficulty','Level',[['all','All levels'],...['1','2','3','4','5'].map(d=>[d,'Level '+d])])+
-      field('source','Source',[['all','All sources'],['original','Original Arena'],['community','OpenTMUA (provisional)']])+
+      field('source','Source',[['all','All sources'],['original','Original Arena'],['drill','Generated drills'],['community','OpenTMUA (provisional)']])+
       field('progress','Progress',[['all','All questions'],['unseen','Unseen only'],['seen','Seen'],['saved','Bookmarked']])+
       '</div><small>Level labels are editorial estimates, not statistically calibrated difficulty scores.</small></div>'+
       '<div class="bank-results-header"><h2 data-bank-count aria-live="polite"></h2><label for="bank-sort">Sort <select id="bank-sort" data-bank-filter="sort">'+[['unseen','Unseen first'],['hardest','Hardest first'],['easiest','Easiest first'],['topic','By topic']].map(([v,l])=>option(v,l)).join('')+'</select></label></div>'+
@@ -146,7 +146,7 @@ window.ArenaExplorer=(()=>{
         return '<article class="panel bank-card"><div class="bank-card-top"><div class="bank-chip-row"><span class="bank-chip">Paper '+esc(q.paper)+'</span><span class="bank-chip">Level '+esc(q.difficulty)+'</span><span class="bank-chip '+(attempted?'seen':'unseen')+'">'+(attempted?'Seen':'Unseen')+'</span></div>'+
           '<button type="button" class="bank-bookmark" data-bank-save="'+esc(q.id)+'" aria-pressed="'+saved+'" aria-label="'+(saved?'Remove bookmark':'Bookmark question')+'" title="'+(saved?'Remove bookmark':'Bookmark question')+'" '+(pendingSaves.has(q.id)||typeof onBookmark!=='function'?'disabled':'')+'>'+(saved?'★':'☆')+'</button></div>'+
           '<h3>'+esc(q.topic)+'</h3><p class="bank-card-stem">'+esc(q.stem)+'</p>'+
-          '<div class="bank-card-footer"><small>'+ (community?'OpenTMUA · unreviewed community content':'Original Arena question')+'</small>'+
+          '<div class="bank-card-footer"><small>'+ (q.variant?'Generated drill':community?'OpenTMUA · unreviewed community content':'Original Arena question')+'</small>'+
           (canBuild?'<button type="button" class="bank-add '+(chosen.has(q.id)?'bank-added':'')+'" data-bank-add="'+esc(q.id)+'" aria-pressed="'+chosen.has(q.id)+'" '+(startingSet?'disabled':'')+'>'+(chosen.has(q.id)?'✓ Added ('+chosen.size+')':'+ Add to set')+'</button>':'')+
           '<button type="button" class="primary" data-bank-start="'+esc(q.id)+'" '+(typeof onStart==='function'?'':'disabled')+'>Practise</button></div></article>';
       }).join('')+'</div>';
