@@ -8,7 +8,7 @@ const store=new Map();
 const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
 const ctx=vm.createContext({window:{},crypto:webcrypto,console,localStorage,structuredClone,Date,TextEncoder,TextDecoder});
 const load=file=>vm.runInContext(read(file),ctx,{filename:file});
-for(const f of ['diagnostics-v4.js','learn-content-v1.js','learn-content-a.js','learn-content-b.js','learn-content-c.js','learn-content-d.js','learn-transfer-v1.js','learn-v1.js','exam-v1.js','progress-v1.js','tmua-challenge-v1.js','step-bank-v1.js','drills.js','step-v1.js','bank-explorer-v1.js'])load(f);
+for(const f of ['diagnostics-v4.js','learn-content-v1.js','learn-content-a.js','learn-content-b.js','learn-content-c.js','learn-content-d.js','learn-transfer-v1.js','learn-v1.js','exam-v1.js','progress-v1.js','tmua-challenge-v1.js','step-bank-v1.js','variety.js','drills.js','step-v1.js','bank-explorer-v1.js'])load(f);
 const html=read('index.html');
 const literal=html.slice(html.indexOf('[original,syllabus]=')+'[original,syllabus]='.length);
 const [old,syllabus]=JSON.parse(literal.slice(0,literal.indexOf(']];')+2));
