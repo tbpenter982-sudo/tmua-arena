@@ -27,3 +27,20 @@ assert.equal(custom.deadline,null);
 assert.equal(customEngine.action(custom.id,'navigate',{index:2}).index,2);
 assert.equal(customEngine.action(custom.id,'submit').result.score,0);
 console.log('PASS custom set order, validation, navigation and submission');
+const coach=w.ArenaCoach;
+for(const paper of ['1','2'])for(const length of [5,10,20]){
+ const formCode=paper+'-'+length+'-abcd1234',args={kind:'practice',mode:'Full Paper',mock:true,paper,difficulty:'all',formCode};
+ const timed=new w.engine.Engine([...bank,...w.ArenaDrills.bank]);
+ const start=Date.now(),a=timed.start(args,start);
+ assert.equal(a.questions.length,length);assert.equal(a.deadline,start+length*225000);
+ assert.ok(a.questions.every(q=>q.paper===+paper&&!q.id.startsWith('drill-')&&!('correct'in q)));
+ timed.action(a.id,'answer',{id:a.questions[0].id,option:0},start+5);
+ const end=timed.action(a.id,'get',{},a.deadline);
+ assert.equal(end.status,'completed');assert.equal(coach.missed(end).length,length-end.result.score);
+ assert.ok(coach.recap(end).includes(formCode));
+ const picks=coach.suggest(timed,a.deadline+864000000);assert.equal(picks.length,5);assert.equal(new Set(picks.map(x=>x.q.family)).size,5);
+ assert.ok(picks[0].why.includes('review'));
+ const b=timed.start(args,a.deadline+1);assert.deepEqual(a.questions,b.questions);
+}
+assert.equal(coach.decode('1-99-00000000'),null);
+console.log('PASS timed paper lengths, matching links after history changes, timer, recap, next recommendations');
