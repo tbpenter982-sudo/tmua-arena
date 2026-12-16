@@ -20,7 +20,7 @@ window.ArenaFive=(()=>{
  const date=d=>new Date(d*86400000).toISOString().slice(0,10);
  const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
  const score=()=>answers.filter((x,i)=>x===qs[i].correct).length;
- function summary(){return 'Math Arena · Daily Five · '+date(day)+'\n'+answers.map((x,i)=>x===qs[i].correct?'🟩':'⬜').join('')+' '+score()+'/5\nCan you beat me? '+location.origin+location.pathname+'?five='+day}
+ function summary(){return 'TMUA Arena · Daily Five · '+date(day)+'\n'+answers.map((x,i)=>x===qs[i].correct?'🟩':'⬜').join('')+' '+score()+'/5\nCan you beat me? '+location.origin+location.pathname+'?five='+day}
  const card=()=>`<button data-go="five" class="five-card"><span>✦ &nbsp; Daily Five <small>5 shared TMUA puzzles · resets at midnight UTC</small></span><b>${read(today()).length===5?'See results':read(today()).length?'Resume':'Play today'} →</b></button>`;
  function render(){
  const i=answers.length-Number(feedback),q=qs[i],done=i===5;
