@@ -109,13 +109,26 @@ async function enter(page,cb){
  error=bootError;notice=bootMessage;bootError=bootMessage='';
  try{
  if(page==='friend'){await identify();if(roomCode)await pollRoom(true);else refresh()}
- else if(page==='cloudaccount'){if(!notice&&!error)await loadProfile();refresh()}
+ else if(page==='cloudaccount'){if(!notice&&!error)await loadProfile();if(activePage===page)refresh()}
  else if(page==='leaderboard'){await loadBoard();refresh()}
  else if(page==='community'){await loadProfile();await loadFeed();if(activePage===page){club.capture();refresh()}}
  }catch(e){if(activePage===page){if(page==='community')feedLoaded=true;setError(e)}}
 }
 async function click(action){
+ // Browsing, saving and switching threads must never wait for an unrelated write.
+ if(/^club:(tab:|search$|reset$|clear$|save:|compose$|open:|refresh-thread$|older$)/.test(action)){
+  error='';notice='';
+  const reading=/^club:(open:|refresh-thread$|older$)/.test(action);
+  try{
+   const task=club.act(action.slice(5),{user,profile,feed,rpc,reload:loadFeed});
+   if(reading&&activePage==='community')refresh();
+   await task;
+  }catch(e){if(activePage==='community')error=errorText(e)}
+  if(activePage==='community'){if(reading)club.capture();refresh()}
+  return
+ }
  if(loading)return;error='';notice='';loading=true;
+ const startedOn=activePage;
  try{
   if(action.startsWith('club:')){await club.act(action.slice(5),{user,profile,feed,rpc,reload:loadFeed});return}
   if(activePage==='community')club.capture();
@@ -149,7 +162,7 @@ async function click(action){
   try{sessionStorage.setItem('arena-google-start',String(Date.now()))}catch{}
   location.assign(target.href);return;}
   else if(action==='login'||action==='register'){if(roomCode)throw Error('Leave your guest room before switching accounts.');const email=$('#cloudEmail').value.trim(),password=$('#cloudPass').value;if(!email||!password)throw Error('Enter your email and password.');if(action==='register'&&password.length<10)throw Error('Use a password of at least 10 characters.');const result=action==='login'?await c.auth.signInWithPassword({email,password}):await c.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname.replace(/index\.html$/,'')}});if(result.error)throw result.error;await loadProfile();if(!user||user.is_anonymous)notice='Check your email to confirm the new account.';}
- }catch(e){error=errorText(e);}finally{loading=false;refresh();updateTimer();}
+ }catch(e){error=errorText(e);}finally{loading=false;if(activePage===startedOn)refresh();updateTimer();}
 }
 function tick(){if(activePage==='friend'&&roomCode){updateTimer();if(!loading&&!['complete','cancelled'].includes(room?.status))pollRoom().catch(setError);}}
 return {friendPage,accountPage,leaderboardPage,communityPage,enter,click,tick,configured,restore,identity};
