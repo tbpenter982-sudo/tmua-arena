@@ -61,7 +61,7 @@ R`For $x>1$, suppose $\log_2x+\log_x2=\frac52$. What is the product of the two p
 R`$4\sqrt2$`,[R`$4$`,R`$2\sqrt2$`,R`$8$`,R`$2^{5}$`],
 R`Putting $t=\log_2x>0$ gives $t+1/t=5/2$, or $(2t-1)(t-2)=0$. Therefore $x=\sqrt2$ or $4$, with product $4\sqrt2$.`);
 q(1,'exponential-minimum','Logarithms','25-4-4',4,
-R`The equation $9^x-4\cdot3^x+k=0$ has exactly one real solution $x$, with $k\ne0$. Find $k$.`,
+R`The equation $9^x-4\cdot3^x+k=0$ has exactly one real solution $x$, with $k\ne0$. Which option gives all possible values of $k$?`,
 R`$4$ or a negative number`,[R`$4$ only`,R`$0<k<4$`,R`$k<0$ only`,R`$k\le4$`],
 R`Set $t=3^x>0$. Then $t^2-4t+k=0$. For $k<0$ there is exactly one positive root (product negative). For $0<k<4$ there are two distinct positive roots (positive product and sum). At $k=4$ there is one repeated positive root; $k>4$ yields no real roots. The excluded $k=0$ would also have one positive root.`);
 q(1,'normal-axis','Differentiation','25-5-4',4,
@@ -93,7 +93,7 @@ R`Let $f(x)=\frac{x}{x-1}$ for $x\ne1$. For how many real $x$ is $f(f(x))=x$ tru
 `Infinitely many`,[R`$0$`,R`$1$`,R`$2$`,R`$3$`],
 R`For $x\ne1$, $f(x)-1=1/(x-1)\ne0$, so the second application is defined. Simplifying $f(f(x))=[x/(x-1)]/[1/(x-1)]=x$. It works for every real $x$ except $1$.`);
 q(1,'dice-condition','Probability','25-8-16',4,
-R`Two fair six-sided dice are rolled. Given that the product of their scores is divisible by $3$, what is the probability that the sum of their scores is even?`,
+R`Two fair six-sided dice are rolled independently. Given that the product of their scores is divisible by $3$, what is the probability that the sum of their scores is even?`,
 R`$\frac12$`,[R`$\frac13$`,R`$\frac59$`,R`$\frac35$`,R`$\frac23$`],
 R`There are $36-4^2=20$ eligible ordered pairs. There are $18$ even-sum pairs overall (both odd or both even). Among pairs with neither score a multiple of $3$, there are $2^2+2^2=8$ even-sum pairs. Hence $10/20=1/2$.`);
 q(1,'combined-means','Statistics','25-8-17',3,
@@ -101,7 +101,7 @@ R`Two classes have mean scores $62$ and $74$. When an additional student scoring
 R`$22$`,[R`$11$`,R`$12$`,R`$20$`,R`$24$`],
 R`If the first class originally has $m$ students, $(62m+86)/(m+1)=64$ gives $m=11$. With second class size $n$, $62(11)+74n=70(11+n)$ gives $4n=88$, so $n=22$.`);
 q(1,'frequency-area','Statistics','25-8-18',4,
-R`In a histogram, the class $0\le x<10$ has frequency $12$. A second class $10\le x<25$ has a bar twice as tall as the first. A third class $25\le x<30$ has a bar half as tall as the first. What fraction of the observations belong to the second class?`,
+R`In a histogram with exactly three classes, the class $0\le x<10$ has frequency $12$. A second class $10\le x<25$ has a bar twice as tall as the first. A third class $25\le x<30$ has a bar half as tall as the first. What fraction of the observations belong to the second class?`,
 R`$\frac{12}{17}$`,[R`$\frac23$`,R`$\frac47$`,R`$\frac35$`,R`$\frac34$`],
 R`Bar height is proportional to frequency density. The second and third frequencies are respectively $12(15/10)2=36$ and $12(5/10)/2=3$. The fraction is $36/(12+36+3)=12/17$.`);
 q(1,'counting-divisors','Algebra','25-8-2',4,
@@ -115,8 +115,8 @@ R`There is a positive real $x$ such that for every positive integer $n$, $nx\le1
 R`Negating each quantifier reverses it, while preserving the order and domains: not "for every $x$, there exists $n$" becomes "there exists $x$, for every $n$". The negation of $nx>100$ is $nx\le100$.`);
 q(2,'contraposition-chain','Logic','26-9-10',4,
 R`For every integer $n$, statements $P(n)$, $Q(n)$ and $R(n)$ satisfy: $P$ implies $Q$, and if $R$ is false then $Q$ is false. Which statement must hold for every $n$?`,
-R`If $R$ is false then $P$ is false.`,[R`If $R$ is true then $P$ is true.`,R`If $P$ is false then $Q$ is false.`,R`If $Q$ is true then $P$ is true.`,R`If $R$ is true then $Q$ is true.`],
-R`The second premise has contrapositive $Q$ implies $R$. Hence $P$ implies $Q$ implies $R$; the contrapositive is that false $R$ implies false $P$. The other options reverse an implication without justification.`);
+R`If $R$ is false then $P$ is false.`,[R`If $R$ is true then $P$ is true.`,R`If $P$ is false then $R$ is true.`,R`If $Q$ is true then $P$ is true.`,R`If $R$ is true then $Q$ is true.`],
+R`The second premise has contrapositive $Q$ implies $R$. Hence $P$ implies $Q$ implies $R$; the contrapositive is that false $R$ implies false $P$. For counterexamples to the other options, take $(P,Q,R)$ to be $(0,0,0)$, $(0,0,1)$ or $(0,1,1)$, where $0$ means false and $1$ means true.`);
 q(2,'necessary-absolute','Logic','26-9-8',4,
 R`Which condition on real $a,b$ is necessary and sufficient for $|a+b|=|a-b|$?`,
 R`At least one of $a,b$ is zero.`,[R`$a=b$`,R`$a=-b$`,R`$a^2=b^2$`,R`Exactly one of $a,b$ is zero.`],
@@ -136,7 +136,7 @@ R`Since $a$ is irrational, $a\ne3$ and the quotient exists. Rearranging gives $(
 q(2,'counterexample-root-order','Proof','26-10-4',4,
 R`A claim says: if $f$ and $g$ are monic quadratics, each with two distinct real roots, their sum $f+g$ also has two distinct real roots. Which pair disproves this?`,
 R`$f(x)=(x-3)^2-1$, $g(x)=(x+3)^2-1$`,[R`$f(x)=x^2-1$, $g(x)=x^2-4$`,R`$f(x)=(x-1)^2-4$, $g(x)=(x+1)^2-4$`,R`$f(x)=x(x-2)$, $g(x)=x(x+2)-1$`,R`$f(x)=(x+2)^2-1$, $g(x)=(x+2)^2-4$`],
-R`For the first pair displayed as the correct choice, each quadratic has two distinct real roots; the sum is $2x^2+16$, with none. Each other pair has a positive leading coefficient and a negative value at some real $x$, so has two distinct roots.`);
+R`The quadratics $(x-3)^2-1$ and $(x+3)^2-1$ have roots $2,4$ and $-4,-2$ respectively. Their sum is $2x^2+16$, which has no real roots. Each other sum is an upward-opening quadratic that takes a negative value at $x=0$ or $x=-2$, so has two distinct real roots.`);
 q(2,'invalid-squaring-ineq','Identifying errors','26-11-10',4,
 R`A student argues: "Since $x<-1$, squaring gives $x^2<1$. Hence the original inequality has no solution with $|x|>1$." Which is the first incorrect step?`,
 R`Squaring both negative sides without reversing the inequality.`,[R`Replacing $(-1)^2$ with $1$.`,R`Using a strict inequality rather than a non-strict inequality.`,R`Assuming $x$ is real.`,R`Taking the absolute value of a negative number.`],
@@ -159,8 +159,8 @@ R`At least one pair has a negative product and at least one pair has a positive 
 R`Nonzero reals summing to zero cannot all share a sign. There must be two of one sign and one of the other. The equal-sign pair has positive product, while each opposite-sign pair has negative product. Either overall sign distribution is possible.`);
 q(2,'monotonic-derivative','Logic','26-9-11',5,
 R`For a polynomial $f$, let $P$ mean "$f'(x)>0$ for every real $x$" and $Q$ mean "$f$ is strictly increasing on the real line". Which is correct?`,
-R`$P$ is sufficient but not necessary for $Q$.`,[R`$P$ is necessary but not sufficient for $Q$.`,R`$P$ is both necessary and sufficient for $Q$.`,R`$P$ is neither necessary nor sufficient for $Q$.`,R`$Q$ is sufficient but not necessary for $P$.`],
-R`A positive gradient everywhere guarantees strict increase. But $f(x)=x^3$ is strictly increasing and $f'(0)=0$, so strict increase does not force positive gradient at every point.`);
+R`$P$ is sufficient but not necessary for $Q$.`,[R`$P$ is necessary but not sufficient for $Q$.`,R`$P$ is both necessary and sufficient for $Q$.`,R`$P$ is neither necessary nor sufficient for $Q$.`,R`No polynomial satisfies both $P$ and $Q$.`],
+R`A positive gradient everywhere guarantees strict increase, and $f(x)=x$ satisfies both conditions. But $f(x)=x^3$ is strictly increasing and $f'(0)=0$, so strict increase does not force positive gradient at every point.`);
 q(2,'quantifier-sufficient','Logic','26-9-14',3,
 R`Let $a$ be real. Statement $P$: there exists a real $x$ such that $(x-a)^2<1$. Statement $Q$: there exists a real $x$ such that $(x-a)^2<-1$. Which description is correct?`,
 R`$P$ is true for every $a$ and $Q$ is false for every $a$.`,[R`Both statements are always true.`,R`Both statements are always false.`,R`$P$ is true exactly when $|a|<1$.`,R`$Q$ is true exactly when $a<0$.`],
@@ -227,8 +227,8 @@ R`$f(g(-x))=f(g(x))$ for every $x$.`,[R`$g(f(-x))=-g(f(x))$ for every $x$.`,R`$f
 R`Use $g(-x)=-g(x)$ followed by $f(-u)=f(u)$. For the other options take $f(x)=x^2+1$ and $g(x)=2x$. They satisfy both assumptions but disprove each alternative (use $x=1$ or $x=0$ as appropriate).`);
 q(2,'independence-condition','Logic','26-9-8',5,
 R`Events $A,B$ satisfy $0<P(A)<1$ and $0<P(B)<1$. Which is necessary and sufficient for $A$ and $B$ to be independent?`,
-R`$P(A\mid B)=P(A\mid B^c)$`,[R`$P(A\mid B)=P(B\mid A)$`,R`$P(A\cap B)=0$`,R`$P(A\cup B)=P(A)+P(B)$`,R`$P(A)=P(B)$`],
-R`Independence gives each conditional probability equal to $P(A)$. Conversely, if both equal $t$, then $P(A)=tP(B)+t(1-P(B))=t$. Thus $P(A\mid B)=P(A)$, exactly independence. The strict probability assumptions ensure both conditional probabilities exist.`);
+R`$P(A\mid B)=P(A\mid B^c)$`,[R`$P(A\mid B)=P(B\mid A)$`,R`$P(A\cap B)=0$`,R`$P(A\cup B)=1$`,R`$P(A)=P(B)$`],
+R`Independence gives each conditional probability equal to $P(A)$. Conversely, if both equal $t$, then $P(A)=tP(B)+t(1-P(B))=t$. Thus $P(A\mid B)=P(A)$, exactly independence. The strict probability assumptions ensure both conditional probabilities exist. For the other choices, take $A$ and $B$ to be heads and tails of the same fair coin toss. Those four equalities all hold, yet the events are dependent.`);
 q(2,'proof-product-ratio','Identifying errors','26-11-10',5,
 R`A student aims to prove that $a>b$ for nonzero real $a,b$ implies $1/a<1/b$. They write $1/b-1/a=(a-b)/(ab)>0$. Which extra condition is necessary and sufficient for this deduction to be valid?`,
 R`$ab>0$`,[R`$a+b>0$`,R`$a>0$`,R`$b<0$`,R`$|a|>|b|$`],
