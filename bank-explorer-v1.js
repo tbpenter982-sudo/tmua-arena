@@ -3,7 +3,7 @@
 window.ArenaExplorer=(()=>{
   'use strict';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const PAGE_SIZE=12;
+  const PAGE_SIZE=12, MAX_SET=20;
   const defaults=()=>({query:'',paper:'all',topic:'all',difficulty:'all',source:'all',progress:'all',sort:'unseen',page:1});
   let filters=defaults();
   const sourceOf=q=>q.status==='draft'||String(q.id).startsWith('opentmua-')?'community':'original';
@@ -48,7 +48,7 @@ window.ArenaExplorer=(()=>{
     .bank-card-top{display:flex;align-items:start;justify-content:space-between;gap:8px}
     .bank-chip-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
     .bank-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:7px;background:var(--elev);font-size:11px;font-weight:650}
-    .bank-chip.unseen{color:var(--accent);background:#f1e4d9}
+    .bank-chip.unseen{color:var(--accent);background:var(--elev)}
     .bank-chip.seen{color:var(--success);background:#e4efe8}
     .bank-card h3{font-size:16px;margin:0;overflow-wrap:anywhere}
     .bank-card-stem{font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:210px;overflow:auto}
@@ -59,6 +59,17 @@ window.ArenaExplorer=(()=>{
     .bank-bookmark{flex-shrink:0;display:inline-grid;place-items:center;background:transparent;border-color:transparent;padding:2px 8px;font-size:22px;line-height:1.5;color:var(--muted)}
     .bank-bookmark[aria-pressed=true]{color:var(--accent)}
     .bank-page-nav{display:flex;align-items:center;gap:12px;justify-content:center;margin:18px 0 8px;font-size:13px}
+    .bank-set{position:sticky;top:88px;z-index:5;box-shadow:var(--shadow);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;border:1px solid var(--border);background:var(--panel);padding:10px 14px;border-radius:12px;margin:6px 0 14px}
+    .bank-set[hidden]{display:none}
+    .bank-set strong{margin-right:auto}.bank-set button,.bank-add{font-size:13px;padding:7px 10px}
+    .bank-set button[aria-pressed=true],.bank-added{background:var(--elev);color:var(--accent);border-color:var(--accent)}
+    .bank-card:has(.bank-added){border-color:var(--accent)}
+    .bank-card .bank-card-footer small{max-width:none;flex-basis:100%}
+    .bank-card .bank-card-footer button{flex:1}
+    .bank-card-stem .katex-display{overflow-x:auto;overflow-y:hidden}
+    .bank-search-panel .field{min-width:0}.bank-search-panel select{max-width:100%}
+    @media(max-width:850px){.bank-set{position:static}}
+    @media(max-width:500px){.bank-set strong{flex-basis:100%}.bank-set button{flex:auto}.bank-page-nav{flex-wrap:wrap;gap:6px}.bank-page-nav button{padding:8px}}
     .bank-empty{text-align:center;padding:26px 16px}
     .bank-empty p{max-width:460px;margin:8px auto 16px}
     .bank-feedback{font-size:13px;color:var(--muted);min-height:0}
@@ -66,19 +77,21 @@ window.ArenaExplorer=(()=>{
     .bank-feedback.is-error{color:var(--red)}
     @media(max-width:680px){.bank-cards{grid-template-columns:1fr}.bank-search-panel .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bank-results-header label{max-width:100%}.bank-card-stem{max-height:260px}}
   `;
-  function render(container,{questions=[],seen=[],bookmarks=[],onStart,onBookmark}={}){
+  function render(container,{questions=[],seen=[],bookmarks=[],onStart,onBookmark,onStartSet}={}){
     if(!container)return;
     if(!document.getElementById('bank-explorer-styles')){
       const style=document.createElement('style');style.id='bank-explorer-styles';style.textContent=stylesheet;document.head.append(style);
     }
     const all=eligible(questions),seenSet=toSet(seen),savedSet=toSet(bookmarks),pendingSaves=new Set();
+    const chosen=new Set(),canBuild=typeof onStartSet==='function';
+    let selectedOnly=false,startingSet=false;
     const topics=[...new Set(all.map(q=>q.topic).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     if(filters.topic!=='all'&&!topics.includes(filters.topic))filters.topic='all';
     const root=document.createElement('section');root.className='bank-explorer';
     const option=(v,label)=>'<option value="'+esc(v)+'">'+esc(label)+'</option>';
     const field=(name,label,choices)=>'<div class="field"><label for="bank-'+name+'">'+esc(label)+'</label><select id="bank-'+name+'" data-bank-filter="'+name+'">'+choices.map(([v,l])=>option(v,l)).join('')+'</select></div>';
     root.innerHTML=
-      '<div class="page-title"><div class="eyebrow">TMUA · QUESTION BANK</div><h1>Find your next challenge</h1><p class="muted">Search questions, target a weak topic or return to a saved problem. Start an individual question without seeing the answer.</p></div>'+
+      '<div class="page-title"><div class="eyebrow">TMUA · QUESTION BANK</div><h1>Find your next challenge</h1><p class="muted">Search questions, target a weak topic or return to a saved problem. Practise one question or add up to 20 to an untimed set. Your picks stay selected across filters while this page is open.</p></div>'+
       '<div class="panel bank-search-panel"><div class="bank-search-head"><h2>Find a question</h2><button type="button" class="quiet" data-bank-reset>Reset filters</button></div>'+
       '<div class="field"><label for="bank-query">Search topics, problem text or question IDs</label><input type="search" id="bank-query" data-bank-query placeholder="e.g. inequality, geometric series, proof…" autocomplete="off"></div>'+
       '<div class="grid">'+
@@ -89,6 +102,7 @@ window.ArenaExplorer=(()=>{
       field('progress','Progress',[['all','All questions'],['unseen','Unseen only'],['seen','Seen'],['saved','Bookmarked']])+
       '</div><small>Level labels are editorial estimates, not statistically calibrated difficulty scores.</small></div>'+
       '<div class="bank-results-header"><h2 data-bank-count aria-live="polite"></h2><label for="bank-sort">Sort <select id="bank-sort" data-bank-filter="sort">'+[['unseen','Unseen first'],['hardest','Hardest first'],['easiest','Easiest first'],['topic','By topic']].map(([v,l])=>option(v,l)).join('')+'</select></label></div>'+
+      '<div class="bank-set" data-bank-set hidden></div>'+
       '<div class="bank-feedback" data-bank-feedback role="status" aria-live="polite"></div><div data-bank-cards></div><div data-bank-pages></div>';
     container.replaceChildren(root);
     const query=root.querySelector('[data-bank-query]');
@@ -106,11 +120,23 @@ window.ArenaExplorer=(()=>{
         try{window.renderMathInElement(result,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}],throwOnError:false,trust:false,strict:'ignore'});}catch{}
       }
     }
+    const tray=root.querySelector('[data-bank-set]');
+    function renderSet(){
+      tray.hidden=!canBuild||!chosen.size;
+      if(tray.hidden){tray.innerHTML='';return;}
+      const disabled=startingSet?' disabled':'';
+      tray.innerHTML='<strong aria-live="polite">Practice set · '+chosen.size+' / '+MAX_SET+'</strong>'+
+        '<button type="button" data-bank-toggle aria-pressed="'+selectedOnly+'"'+disabled+'>'+(selectedOnly?'Back to results':'View picks')+'</button>'+
+        '<button type="button" data-bank-clear'+disabled+'>Clear set</button>'+
+        '<button type="button" class="primary" data-bank-run'+disabled+'>'+(startingSet?'Starting…':'Start set →')+'</button>';
+    }
     function draw(){
-      const rows=select(all,filters,seenSet,savedSet),pageCount=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));
+      if(!chosen.size)selectedOnly=false;
+      renderSet();
+      const rows=selectedOnly?[...chosen].map(id=>all.find(q=>q.id===id)):select(all,filters,seenSet,savedSet),pageCount=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));
       filters.page=Math.min(Math.max(filters.page,1),pageCount);
       const visible=rows.slice((filters.page-1)*PAGE_SIZE,filters.page*PAGE_SIZE);
-      count.textContent=rows.length===all.length?rows.length+' questions':rows.length+' of '+all.length+' questions';
+      count.textContent=selectedOnly?'Your picks · '+rows.length:rows.length===all.length?rows.length+' questions':rows.length+' of '+all.length+' questions';
       if(!visible.length){
         result.innerHTML='<div class="panel bank-empty"><h3>No matching questions</h3><p class="muted">Try a different keyword or broaden the filters. Community questions may be unavailable until imported.</p><button type="button" data-bank-reset>Clear all filters</button></div>';
         pages.innerHTML='';return;
@@ -121,22 +147,44 @@ window.ArenaExplorer=(()=>{
           '<button type="button" class="bank-bookmark" data-bank-save="'+esc(q.id)+'" aria-pressed="'+saved+'" aria-label="'+(saved?'Remove bookmark':'Bookmark question')+'" title="'+(saved?'Remove bookmark':'Bookmark question')+'" '+(pendingSaves.has(q.id)||typeof onBookmark!=='function'?'disabled':'')+'>'+(saved?'★':'☆')+'</button></div>'+
           '<h3>'+esc(q.topic)+'</h3><p class="bank-card-stem">'+esc(q.stem)+'</p>'+
           '<div class="bank-card-footer"><small>'+ (community?'OpenTMUA · unreviewed community content':'Original Arena question')+'</small>'+
+          (canBuild?'<button type="button" class="bank-add '+(chosen.has(q.id)?'bank-added':'')+'" data-bank-add="'+esc(q.id)+'" aria-pressed="'+chosen.has(q.id)+'" '+(startingSet?'disabled':'')+'>'+(chosen.has(q.id)?'✓ Added ('+chosen.size+')':'+ Add to set')+'</button>':'')+
           '<button type="button" class="primary" data-bank-start="'+esc(q.id)+'" '+(typeof onStart==='function'?'':'disabled')+'>Practise</button></div></article>';
       }).join('')+'</div>';
       pages.innerHTML=pageCount>1?'<div class="bank-page-nav"><button type="button" data-bank-page="-1" '+(filters.page===1?'disabled':'')+'>← Previous</button><span>Page '+filters.page+' of '+pageCount+'</span><button type="button" data-bank-page="1" '+(filters.page===pageCount?'disabled':'')+'>Next →</button></div>':'';
       typeset();
     }
-    function reset(){filters=defaults();updateControls();announce();draw();query.focus();}
-    query.addEventListener('input',()=>{filters.query=query.value;filters.page=1;announce();draw();});
+    function reset(){selectedOnly=false;filters=defaults();updateControls();announce();draw();query.focus();}
+    query.addEventListener('input',()=>{selectedOnly=false;filters.query=query.value;filters.page=1;announce();draw();});
     root.addEventListener('change',e=>{
       const key=e.target.dataset.bankFilter;
-      if(key){filters[key]=e.target.value;filters.page=1;announce();draw();}
+      if(key){selectedOnly=false;filters[key]=e.target.value;filters.page=1;announce();draw();}
     });
     root.addEventListener('click',async e=>{
       const b=e.target.closest('button');if(!b||b.disabled)return;
       if(b.hasAttribute('data-bank-reset')){reset();return;}
       if(b.hasAttribute('data-bank-page')){
         filters.page+=Number(b.dataset.bankPage);draw();count.scrollIntoView({block:'nearest'});return;
+      }
+      if(canBuild&&!startingSet){
+        if(b.hasAttribute('data-bank-toggle')||b.hasAttribute('data-bank-clear')){
+          if(b.hasAttribute('data-bank-clear')){chosen.clear();selectedOnly=false;}else selectedOnly=!selectedOnly;
+          filters.page=1;announce();draw();return;
+        }
+        if(b.hasAttribute('data-bank-run')&&chosen.size){
+          startingSet=true;renderSet();announce();
+          try{await onStartSet([...chosen]);}catch(err){announce(err?.message||'Unable to start your set.',true);}
+          finally{startingSet=false;if(root.isConnected)draw();}
+          return;
+        }
+        const add=b.dataset.bankAdd;
+        if(add&&all.some(q=>q.id===add)){
+          if(chosen.has(add))chosen.delete(add);
+          else if(chosen.size>=MAX_SET){announce('Your set already has 20 questions. Remove one before adding another.',true);feedback.scrollIntoView({block:'nearest'});return;}
+          else chosen.add(add);
+          announce();draw();
+          const focus=Array.from(root.querySelectorAll('[data-bank-add]')).find(el=>el.dataset.bankAdd===add);
+          focus?.focus({preventScroll:true});return;
+        }
       }
       const id=b.dataset.bankStart||b.dataset.bankSave;
       if(!id||!all.some(q=>q.id===id))return;
@@ -157,5 +205,5 @@ window.ArenaExplorer=(()=>{
     });
     updateControls();draw();
   }
-  return {render,select,eligible,sourceOf,reset:()=>{filters=defaults();}};
+  return {render,select,eligible,sourceOf,showSaved:()=>{filters={...defaults(),progress:'saved'};},reset:()=>{filters=defaults();}};
 })();
